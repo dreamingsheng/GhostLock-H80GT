@@ -25,8 +25,8 @@
 set -u
 
 ROOT="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
-PROJECT="${PROJECT:-annap-AGT-AN00_8.0.0.128}"
-BIN_LOCAL="${BIN:-$ROOT/exploit/build/$PROJECT/bin/exploit_static}"
+PROJECT="${PROJECT:-parrot-ALI-AN00_8.0.0.181}"
+BIN_LOCAL="${BIN:-$ROOT/exploit/build/$PROJECT/bin/exploit_ondevice_static}"
 APK="${APK:-}"
 KSUD_LOCAL="$ROOT/ksu/tools/ksud"
 if [ ! -f "$KSUD_LOCAL" ] && { [ -z "$APK" ] || [ ! -f "$APK" ]; }; then
@@ -47,7 +47,7 @@ MAX_TRIES="${MAX_TRIES:-3}"
 RUNDIR=/data/local/tmp/ksu_run_$STAMP
 BIN_DEV=$RUNDIR/h80gt_exploit
 KSUD_DEV=$RUNDIR/ksud
-KO_LOCAL="$ROOT/ksu/tools/kernelsu_h80gt.ko"   # custom build: KSU v3.2.5 against MagicOS 5.10.168 + device config — struct offsets match Honor's kernel; see ksu/README.md
+KO_LOCAL="${KERNELSU_KO:-$ROOT/ksu/tools/kernelsu.ko}"   # custom build: KSU v3.2.5 against MagicOS 5.10.168 + device config — struct offsets match Honor's kernel; see ksu/README.md
 KO_DEV=$RUNDIR/kernelsu.ko
 LOADKO_LOCAL="$ROOT/ksu/tools/load_ko"   # custom loader: SHN_ABS resolution via (fake) kallsyms + plain init_module(flags=0)
 LOADKO_DEV=$RUNDIR/load_ko
@@ -71,11 +71,11 @@ build_exploit_env(){
 # kallsyms: commit_creds (T, exported). __cfi_slowpath_diag IS present
 # (CONFIG_HONOR_CFI_POINTER_INFO=y); kasan_flag_enabled/prepare_kernel_cred
 # are not referenced by the custom build.
-LINK_COMMIT_CRED=0xffffffc008170400
+LINK_COMMIT_CRED=0xffffffc0081725ac
 # boot_id ctl entry + buffer (statics, kallsyms-stripped); the module restores
 # ctl_table.data := &sysctl_bootid from kernel side (init.c h80gt_restore_bootid).
-LINK_BOOTID_CTL=0xffffffc00ae29a30
-LINK_BOOTID_BUF=0xffffffc00b068d4d
+LINK_BOOTID_CTL=0xffffffc00ae29e30
+LINK_BOOTID_BUF=0xffffffc00b069d1d
 
 mkdir -p "$WORK"
 log(){ echo "[ksu_load $(date +%H:%M:%S)] $*" | tee -a "$SUMMARY"; }
