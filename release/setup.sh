@@ -148,6 +148,11 @@ while [ $n -le $ATTEMPTS ]; do
 done
 [ $rc -eq 0 ] || { echo "gave up after $ATTEMPTS attempts; reboot the device and run again"; exit 1; }
 
+# Old rundirs were only kept for forensics, and this run's loader already
+# salvaged any crash evidence out of them at startup (prev_* files).  Keep
+# the current one (it holds this run's logs) and drop the rest.
+dev "ls -d $RD_ROOT/ksu_run_* 2>/dev/null | grep -v '^$RD\$' | xargs rm -rf 2>/dev/null; true"
+
 echo
 echo "== done. Test:"
 echo "   adb shell su 0 id        # expect uid=0(root) context=u:r:ksu:s0"
