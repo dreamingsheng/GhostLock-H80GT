@@ -7,22 +7,19 @@ CVE-2026-43499 — a use-after-free in the kernel `rtmutex` `remove_waiter`
 path — plus a companion KernelSU kernel-module loading solution.
 
 In principle the bug and the techniques here apply to every MagicOS build
-up to 9.0.0.220: within a MagicOS major version the kernel structs stay
-put and only symbol addresses move. In practice each firmware needs its
-own offset table and a verified carrier, so this repo only ships targets
-that have actually been run on a real device:
+up to 9.0.0.220. Adapted versions:
 
 | MagicOS | Kernel | Status |
 |---|---|---|
-| 8.0.0.128 | 5.10.168 | verified on device |
-| 8.0.0.160 | 5.10.209 | verified on device |
-| 9.0.0.157 | 5.10.209 | verified on device |
-| 9.0.0.200SP1 | 5.10.236 | verified on device |
+| 8.0.0.128 | 5.10.168 | verified |
+| 8.0.0.160 | 5.10.209 | verified |
+| 9.0.0.157 | 5.10.209 | verified |
+| 9.0.0.200SP1 | 5.10.236 | verified |
 | 9.0.0.220SP2 / SP4 | 5.10.236 | verified on device (SP4 ships the same boot image as SP2) |
 
 Other versions in the 9.0 line are expected to work after regenerating
 the offset table (`src/targets/`) and re-checking the kstack carrier
-slot; see the commit history for how 5.10.226/236 were handled.
+slot.
 
 > ⚠️ **Warning**
 >
@@ -62,8 +59,17 @@ Prebuilt bundles per firmware: grab the one matching your MagicOS version
 from [Releases](../../releases), unpack it on the host, and run
 
 ```sh
-./setup.sh            # checks the kernel version, pushes everything,
-                      # runs the chain, retries on the occasional miss
+./setup.sh            # PC, with adb: checks the kernel version, pushes
+                      # everything, runs the chain, retries on the
+                      # occasional miss
+```
+
+No PC around? Unpack the bundle on the phone and run the same script from
+a Shizuku shell (rish) — it detects where it is and does the rest
+locally:
+
+```sh
+sh /sdcard/ghostlock-<version>/setup.sh
 ```
 
 Build from source instead:

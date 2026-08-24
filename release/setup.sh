@@ -1,111 +1,146 @@
-#!/usr/bin/env bash
-# GhostLock one-shot jailbreak for the HONOR 80 GT (AGT-AN00).
+#!/system/bin/sh
+# GhostLock jailbreak driver for the HONOR 80 GT (AGT-AN00).
 #
-# Runs on the HOST. Everything the device needs is in this bundle:
+# Runs in either environment:
+#   - on the phone, from a Shizuku shell (rish) or any adb-equivalent shell
+#   - on the PC, with adb and the phone connected
+# The script detects where it is and drives the same flow: stage a fresh
+# run directory, launch the chain detached (never piped), watch for the
+# KernelSU module, and retry on the known early-miss reboot (up to 3
+# attempts, new run directory each time).
+#
+# Bundle layout (same directory as this script):
 #   exploit         per-firmware exploit binary
 #   ksu_loader.tmpl KSU late-load script template
-#   ksu/            KernelSU module + loader tools
-#
-# Usage:  ./setup.sh [adb-serial]
-# The script is restartable: if the device reboots mid-run (a known
-# low-probability miss), it waits for the device and retries, up to
-# 3 attempts, in a fresh run directory each time.
-set -u
+#   ksu_rules, kernelsu.ko, load_ko, magiskpolicy, ksud, kmsg_dumper
 
-SERIAL="${1:-}"
-RD_ROOT=/data/local/tmp
-ATTEMPTS=3
-command -v adb >/dev/null || { echo "adb not found in PATH"; exit 1; }
+# NOTE: keep this file POSIX/mksh-clean — on the device it runs under
+# Android's sh, not bash.
 
 HERE="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
-[ -x "$HERE/exploit" ] || { echo "missing $HERE/exploit (wrong bundle?)"; exit 1; }
-
-# ---- bundle identity ------------------------------------------------------
 . "$HERE/release.info" || exit 1
 : "${MAGICOS:?}" "${KERNEL:?}"
 
-adb() {
-  if [ -n "$SERIAL" ]; then command adb -s "$SERIAL" "$@"; else command adb "$@"; fi
+ATTEMPTS=3
+RD_ROOT=/data/local/tmp
+
+# ---- environment detection -------------------------------------------------
+MODE=unknown
+if command -v getprop >/dev/null 2>&1 && [ -e /system/bin/sh ]; then
+  MODE=device
+elif command -v adb >/dev/null 2>&1; then
+  MODE=pc
+  SERIAL="${1:-}"
+  if [ -n "$SERIAL" ]; then ADB="adb -s $SERIAL"; else ADB="adb"; fi
+else
+  echo "no getprop (not on the device) and no adb (not on a PC) — cannot run"
+  exit 1
+fi
+
+dev() {  # run a command on the device
+  if [ "$MODE" = pc ]; then $ADB shell "$@"; else sh -c "$@"; fi
 }
 
-wait_device() {
-  local i
-  for i in $(seq 1 60); do
-    [ "$(adb get-state 2>/dev/null)" = "device" ] && return 0
-    sleep 5
-  done
-  return 1
+put() {  # copy one bundle file into $1 on the device
+  if [ "$MODE" = pc ]; then $ADB push "$HERE/$1" "$2" >/dev/null; else cp "$HERE/$1" "$2"; fi
 }
 
+wait_booted() {
+  if [ "$MODE" = pc ]; then
+    i=0
+    while [ $i -lt 60 ]; do
+      [ "$($ADB get-state 2>/dev/null)" = device ] && return 0
+      sleep 5; i=$((i + 1))
+    done
+    return 1
+  else
+    i=0
+    while [ $i -lt 60 ]; do
+      [ "$(dev 'getprop sys.boot_completed')" = "1" ] && return 0
+      sleep 5; i=$((i + 1))
+    done
+    return 1
+  fi
+}
+
+# ---- preflight --------------------------------------------------------------
+echo "== GhostLock for MagicOS $MAGICOS (kernel $KERNEL)"
+echo "== mode: $MODE"
+
+wait_booted || { echo "device not ready"; exit 1; }
+
+K="$(dev uname -r | tr -d '\r')"
+if [ "$K" != "$KERNEL" ]; then
+  echo "FIRMWARE MISMATCH: device runs '$K', this bundle is for '$KERNEL'."
+  echo "Running the wrong build can crash the kernel — get the bundle for your version."
+  exit 1
+fi
+echo "== firmware matches"
+
+[ -x "$HERE/exploit" ] || { echo "missing $HERE/exploit (incomplete unpack?)"; exit 1; }
+
+# ---- one attempt ------------------------------------------------------------
 try_once() {
-  local n="$1" RD STAMP
+  n="$1"
   STAMP="$(date +%Y%m%d_%H%M%S)"
   RD="$RD_ROOT/ksu_run_$STAMP"
 
   echo "== attempt $n: rundir $RD"
-  adb shell "mkdir -p $RD" || return 1
+  dev "mkdir -p $RD" || return 1
 
-  echo "== pushing payload"
-  adb push "$HERE/exploit" "$RD/xpl" >/dev/null || return 1
-  for f in ksu_loader.tmpl ksu_rules kernelsu.ko load_ko magiskpolicy ksud kmsg_dumper; do
-    adb push "$HERE/$f" "$RD/$f" >/dev/null || return 1
+  echo "== staging payload"
+  for f in exploit ksu_loader.tmpl ksu_rules kernelsu.ko load_ko magiskpolicy ksud kmsg_dumper; do
+    put "$f" "$RD/$f" || return 1
   done
-  adb shell "chmod 755 $RD/xpl $RD/load_ko $RD/magiskpolicy $RD/ksud $RD/kmsg_dumper" || return 1
+  dev "chmod 755 $RD/exploit $RD/load_ko $RD/magiskpolicy $RD/ksud $RD/kmsg_dumper" || return 1
 
-  # Render the late-load script (no hisecd freeze; full bring-up; re-enforce
-  # as the last step).
+  # Render the late-load script: no hisecd freeze, full ksud bring-up,
+  # SELinux re-enforce as the absolute last step.
   sed -e "s|@RUNDIR@|$RD|g" -e "s|@STAMP@|$STAMP|g" \
       -e "s|@FREEZE_HISECD@|0|g" -e "s|@ALLOW_SHELL@|0|g" \
       -e "s|@STAGES@|1|g" -e "s|@ENFORCE@|1|g" \
       "$HERE/ksu_loader.tmpl" > "$HERE/ksu_loader.sh"
-  adb push "$HERE/ksu_loader.sh" "$RD/ksu_loader.sh" >/dev/null || return 1
-  adb shell "chmod 755 $RD/ksu_loader.sh"
+  put ksu_loader.sh "$RD/ksu_loader.sh" || { rm -f "$HERE/ksu_loader.sh"; return 1; }
   rm -f "$HERE/ksu_loader.sh"
+  dev "chmod 755 $RD/ksu_loader.sh"
 
-  echo "== launching (never pipe the exploit; it logs to $RD/gl.log)"
-  adb shell "nohup env KSU_RUNDIR=$RD $RD/xpl > $RD/gl.log 2>&1 &" || return 1
+  echo "== launching (the exploit logs to $RD/gl.log)"
+  dev "nohup env KSU_RUNDIR=$RD $RD/exploit > $RD/gl.log 2>&1 &" || return 1
 
-  # ---- watch: success / early reboot --------------------------------------
-  local i
-  for i in $(seq 1 60); do
+  # Watch: success / early reboot.
+  i=0
+  while [ $i -lt 60 ]; do
     sleep 5
-    if [ "$(adb get-state 2>/dev/null)" != "device" ]; then
-      echo "== device rebooted mid-run (known miss); waiting for it to come back"
-      wait_device || return 1
-      return 2   # retryable
+    if [ "$MODE" = pc ]; then
+      [ "$($ADB get-state 2>/dev/null)" = device ] || {
+        echo "== device rebooted mid-run (known miss); waiting for it to come back"
+        wait_booted || return 1
+        return 2
+      }
     fi
-    if adb shell "grep -qi kernelsu /proc/modules" 2>/dev/null; then
+    if dev "grep -qi kernelsu /proc/modules"; then
       echo "== KernelSU module LIVE"
       sleep 10   # let the loader finish restore + re-enforce
-      adb shell "cat $RD/ksu_load.log" 2>/dev/null | tail -5
+      dev "tail -5 $RD/ksu_load.log"
       return 0
     fi
+    i=$((i + 1))
   done
   echo "== timed out waiting for the module; device log: $RD/gl.log"
   return 2
 }
 
-# ---- preflight -------------------------------------------------------------
-echo "== GhostLock for MagicOS $MAGICOS (kernel $KERNEL)"
-wait_device || { echo "no device"; exit 1; }
-K="$(adb shell uname -r | tr -d '\r')"
-if [ "$K" != "$KERNEL" ]; then
-  echo "FIRMWARE MISMATCH: device runs '$K', this bundle is for '$KERNEL'."
-  echo "Flashing the wrong build can crash the kernel — get the bundle for your version."
-  exit 1
-fi
-echo "== firmware matches"
-
-# ---- attempts ---------------------------------------------------------------
+# ---- attempts ----------------------------------------------------------------
 n=1
-while [ "$n" -le "$ATTEMPTS" ]; do
+rc=2
+while [ $n -le $ATTEMPTS ]; do
   try_once "$n"
   rc=$?
   [ $rc -eq 0 ] && break
   [ $rc -eq 1 ] && { echo "setup error (see above)"; exit 1; }
   n=$((n + 1))
 done
-[ $rc -eq 0 ] || { echo "gave up after $ATTEMPTS attempts; reboot the device and retry"; exit 1; }
+[ $rc -eq 0 ] || { echo "gave up after $ATTEMPTS attempts; reboot the device and run again"; exit 1; }
 
 echo
 echo "== done. Test:"
