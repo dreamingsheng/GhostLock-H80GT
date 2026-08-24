@@ -79,7 +79,9 @@ if [ "$K" != "$KERNEL" ]; then
 fi
 echo "== firmware matches"
 
-[ -x "$HERE/exploit" ] || { echo "missing $HERE/exploit (incomplete unpack?)"; exit 1; }
+# -f, not -x: on the phone the bundle sits on /sdcard (FUSE, noexec) — the
+# binary is copied to /data/local/tmp and chmod'ed there before it runs.
+[ -f "$HERE/exploit" ] || { echo "missing $HERE/exploit (incomplete unpack?)"; exit 1; }
 
 # ---- one attempt ------------------------------------------------------------
 try_once() {
