@@ -38,7 +38,9 @@ else
 fi
 
 dev() {  # run a command on the device
-  if [ "$MODE" = pc ]; then $ADB shell "$@"; else sh -c "$@"; fi
+  # Join the args into one command string: adb re-splits it remotely and
+  # sh -c needs a single string ('sh -c uname -r' would run bare 'uname').
+  if [ "$MODE" = pc ]; then $ADB shell "$*"; else sh -c "$*"; fi
 }
 
 put() {  # copy one bundle file into $1 on the device
