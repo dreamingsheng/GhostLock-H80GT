@@ -1,4 +1,4 @@
-#!/system/bin/sh
+#!/bin/sh
 # GhostLock jailbreak driver for the HONOR 80 GT (AGT-AN00).
 #
 # Runs in either environment:
