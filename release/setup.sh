@@ -94,10 +94,12 @@ try_once() {
   done
   dev "chmod 755 $RD/exploit $RD/load_ko $RD/magiskpolicy $RD/ksud $RD/kmsg_dumper" || return 1
 
-  # Render the late-load script: no hisecd freeze, full ksud bring-up,
-  # SELinux re-enforce as the absolute last step.
+  # Render the late-load script. hisecd is SIGSTOPped for the load window
+  # (its periodic root-procs scan reports the exploit binaries to the TEE,
+  # which orders a hard reset) and thawed on every exit path; full ksud
+  # bring-up, SELinux re-enforce as the absolute last step.
   sed -e "s|@RUNDIR@|$RD|g" -e "s|@STAMP@|$STAMP|g" \
-      -e "s|@FREEZE_HISECD@|0|g" -e "s|@ALLOW_SHELL@|0|g" \
+      -e "s|@FREEZE_HISECD@|1|g" -e "s|@ALLOW_SHELL@|0|g" \
       -e "s|@STAGES@|1|g" -e "s|@ENFORCE@|1|g" \
       "$HERE/ksu_loader.tmpl" > "$HERE/ksu_loader.sh"
   put ksu_loader.sh "$RD/ksu_loader.sh" || { rm -f "$HERE/ksu_loader.sh"; return 1; }
