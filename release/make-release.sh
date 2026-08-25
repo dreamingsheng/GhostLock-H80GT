@@ -24,7 +24,7 @@ chmod 755 "$OUT/exploit"
 cp release/setup.sh ksu/tools/ksu_loader.tmpl ksu/tools/ksu_rules \
    ksu/tools/load_ko ksu/tools/magiskpolicy \
    ksu/tools/ksud ksu/tools/kmsg_dumper "$OUT/"
-cp ksu/tools/kernelsu_h80gt.ko "$OUT/kernelsu.ko"
+cp ksu/tools/kernelsu.ko "$OUT/kernelsu.ko"
 chmod 755 "$OUT/setup.sh"
 cat > "$OUT/release.info" <<EOF
 MAGICOS="$VER"

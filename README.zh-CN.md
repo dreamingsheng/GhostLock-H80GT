@@ -64,7 +64,7 @@ cd exploit && ./docker-build.sh bin             # 生成exploit_static(8.0.0.128
 #     首次运行会下载NDK,约1.2GB)
 
 # 2. 准备KSU相关文件到ksu/tools/
-#    见ksu/tools/README.md(kernelsu_h80gt.ko的编译方法见ksu/README.md,
+#    见ksu/tools/README.md(kernelsu.ko的编译方法见ksu/README.md,
 #    需用与固件内核子版本匹配的开源树编译;
 #    ksud已随仓库提供;magiskpolicy已随仓库提供;
 #    load_ko/kmsg_dumper由./docker-build.sh tools编译)
@@ -96,5 +96,5 @@ bash ../ksu/ksu_load_ko.sh
 ## 许可证
 
 - `exploit/`与文档：**Apache License 2.0**（见[LICENSE](LICENSE)），与上游PoC一致。
-- `ksu/`：**GPL-2.0**（见[ksu/LICENSE](ksu/LICENSE)），`init-h80gt.patch`与`ksu_rules.annotated`衍生自KernelSU的`kernel/`目录。
+- `ksu/`：**GPL-2.0**（见[ksu/LICENSE](ksu/LICENSE)），`init-bootid.patch`与`ksu_rules.annotated`衍生自KernelSU的`kernel/`目录。
 

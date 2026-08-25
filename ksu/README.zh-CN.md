@@ -37,7 +37,7 @@ KERNEL_SRC=/path/to/Code_Opensource/kernel bash ksu_ko_build.sh
 KERNEL_SRC=... KSU_DEVICE_CONFIG=ksu/kernel.config.9.0.0.157 bash ksu_ko_build.sh
 ```
 
-设备config、KernelSU v3.2.5源码（首次运行自动克隆并打好补丁）、设备符号名列表都由脚本自动准备到`ksu/.build/`。产物为`ksu/.build/kernelsu_h80gt.ko`，复制到`tools/kernelsu_h80gt.ko`即可使用。
+设备config、KernelSU v3.2.5源码（首次运行自动克隆并打好补丁）、设备符号名列表都由脚本自动准备到`ksu/.build/`。产物为`ksu/.build/kernelsu.ko`，复制到`tools/kernelsu.ko`即可使用。
 
 ## 加载
 

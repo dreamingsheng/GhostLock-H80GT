@@ -59,8 +59,8 @@ KERNEL_SRC=/path/to/Code_Opensource/kernel KSU_DEVICE_CONFIG=/path/to/kernel.con
 
 The KernelSU v3.2.5 source (auto-cloned and patched on first run) and the
 device symbol-name list are staged automatically into `ksu/.build/`. The
-output is `ksu/.build/kernelsu_h80gt.ko` — copy it to
-`tools/kernelsu_h80gt.ko` for use.
+output is `ksu/.build/kernelsu.ko` — copy it to
+`tools/kernelsu.ko` for use.
 
 ## Load
 

@@ -83,7 +83,7 @@ cd exploit && ./docker-build.sh bin             # exploit_static (8.0.0.128)
 #     env config baked in; first run pulls the NDK, ~1.2GB)
 
 # 2. Obtain/build the KSU bundle binaries into ksu/tools/ —
-#    see ksu/tools/README.md (kernelsu_h80gt.ko: ksu/README.md — build it
+#    see ksu/tools/README.md (kernelsu.ko: ksu/README.md — build it
 #    against the opensource tree matching your firmware's kernel sublevel;
 #    ksud: shipped in the repo; magiskpolicy: shipped in the repo; load_ko/kmsg_dumper:
 #    ./docker-build.sh tools)
@@ -133,6 +133,6 @@ script retries automatically, or just run it again.
 under the **Apache License 2.0** (see [LICENSE](LICENSE)), same as the
 upstream IonStack PoC this port derives from.
 - The files under [`ksu/`](ksu/) are **GPL-2.0** (see
-[ksu/LICENSE](ksu/LICENSE)): `init-h80gt.patch` and the `ksu_rules.annotated` policy
+[ksu/LICENSE](ksu/LICENSE)): `init-bootid.patch` and the `ksu_rules.annotated` policy
 set derive from KernelSU's `kernel/` directory, which is GPL-2.0.
 
