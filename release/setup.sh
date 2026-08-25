@@ -1,25 +1,27 @@
 #!/bin/sh
 # GhostLock jailbreak driver for the HONOR 80 GT (AGT-AN00).
 #
-# Runs in either environment:
-#   - on the phone, from a Shizuku shell (rish) or any adb-equivalent shell
-#   - on the PC, with adb and the phone connected
-# The script detects where it is and drives the same flow: stage a fresh
-# run directory, launch the chain detached (never piped), watch for the
-# KernelSU module, and retry on the known early-miss reboot (up to 3
-# attempts, new run directory each time).
+# One bundle covers every supported firmware: setup.sh reads the running
+# kernel, looks it up in the manifest, and runs that firmware's exploit.
+#   - verified firmwares run directly
+#   - known-but-untested firmwares ask for confirmation first
+#   - anything else is refused
+#
+# Runs either on the phone (Shizuku/rish shell) or on the PC (adb attached).
+# The flow is the same either way: stage a fresh run directory, launch the
+# chain detached (never piped), watch for the KernelSU module, retry on the
+# known early-miss reboot (up to 3 attempts, new run directory each time).
 #
 # Bundle layout (same directory as this script):
-#   exploit         per-firmware exploit binary
-#   ksu_loader.tmpl KSU late-load script template
-#   ksu_rules, kernelsu.ko, load_ko, magiskpolicy, ksud, kmsg_dumper
+#   exploits/<ver>/exploit   per-firmware exploit binaries
+#   manifest                 kernel string -> firmware -> status
+#   ksu_loader.tmpl, ksu_rules, kernelsu.ko, load_ko, magiskpolicy,
+#   ksud, kmsg_dumper
 
 # NOTE: keep this file POSIX/mksh-clean — on the device it runs under
 # Android's sh, not bash.
 
 HERE="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
-. "$HERE/release.info" || exit 1
-: "${MAGICOS:?}" "${KERNEL:?}"
 
 ATTEMPTS=3
 RD_ROOT=/data/local/tmp
@@ -66,22 +68,36 @@ wait_booted() {
 }
 
 # ---- preflight --------------------------------------------------------------
-echo "== GhostLock for MagicOS $MAGICOS (kernel $KERNEL)"
+echo "== GhostLock for HONOR 80 GT (AGT-AN00)"
 echo "== mode: $MODE"
 
 wait_booted || { echo "device not ready"; exit 1; }
 
+# -f, not -x: on the phone the bundle sits on /sdcard (FUSE, noexec) — the
+# binary is staged to /data/local/tmp and chmod'ed before it runs.
+[ -f "$HERE/manifest" ] || { echo "missing $HERE/manifest (incomplete unpack?)"; exit 1; }
+
 K="$(dev uname -r | tr -d '\r')"
-if [ "$K" != "$KERNEL" ]; then
-  echo "FIRMWARE MISMATCH: device runs '$K', this bundle is for '$KERNEL'."
-  echo "Running the wrong build can crash the kernel — get the bundle for your version."
+MATCH="$(grep -F "$K|" "$HERE/manifest" | head -1)"
+if [ -z "$MATCH" ]; then
+  echo "未知设备/系统。"
   exit 1
 fi
-echo "== firmware matches"
+VER="${MATCH#*|}"; VER="${VER%%|*}"
+STATUS="${MATCH##*|}"
 
-# -f, not -x: on the phone the bundle sits on /sdcard (FUSE, noexec) — the
-# binary is copied to /data/local/tmp and chmod'ed there before it runs.
-[ -f "$HERE/exploit" ] || { echo "missing $HERE/exploit (incomplete unpack?)"; exit 1; }
+if [ "$STATUS" = verified ]; then
+  echo "== firmware: MagicOS $VER (verified)"
+else
+  echo "== firmware: MagicOS $VER"
+  echo "该系统版本未经验证，确认继续？[y/N]"
+  read -r ANSWER
+  case "$ANSWER" in
+    y|Y) ;;
+    *) echo "aborted"; exit 1 ;;
+  esac
+fi
+[ -f "$HERE/exploits/$VER/exploit" ] || { echo "missing $HERE/exploits/$VER/exploit (incomplete unpack?)"; exit 1; }
 
 # ---- one attempt ------------------------------------------------------------
 try_once() {
@@ -93,9 +109,14 @@ try_once() {
   dev "mkdir -p $RD" || return 1
 
   echo "== staging payload"
-  for f in exploit ksu_loader.tmpl ksu_rules kernelsu.ko load_ko magiskpolicy ksud kmsg_dumper; do
+  for f in ksu_loader.tmpl ksu_rules kernelsu.ko load_ko magiskpolicy ksud kmsg_dumper; do
     put "$f" "$RD/$f" || return 1
   done
+  if [ "$MODE" = pc ]; then
+    $ADB push "$HERE/exploits/$VER/exploit" "$RD/exploit" >/dev/null || return 1
+  else
+    cp "$HERE/exploits/$VER/exploit" "$RD/exploit" || return 1
+  fi
   dev "chmod 755 $RD/exploit $RD/load_ko $RD/magiskpolicy $RD/ksud $RD/kmsg_dumper" || return 1
 
   # Render the late-load script. hisecd is SIGSTOPped for the load window

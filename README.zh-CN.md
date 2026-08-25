@@ -41,18 +41,20 @@ ksu/         自编译kernelsu.ko与PC侧adb加载脚本
 
 需要：Docker、Android Platform Tools。
 
-预构建包按固件版本发布：在[Releases](../../releases)里下载对应MagicOS版本的包，在电脑上解压后运行
+预构建包一个包覆盖所有支持的固件：在[Releases](../../releases)里下载，在电脑上解压后运行
 
 ```sh
-./setup.sh            # 电脑上运行（需adb）：校验内核版本、推送全部
-                      # 文件、启动整条链，偶发失败会自动重试
+./setup.sh            # 电脑上运行（需adb）：识别内核、自动选择对应的
+                      # exploit、启动整条链，偶发失败会自动重试
 ```
 
 没有电脑的话，把包解压到手机上，用Shizuku的shell（rish）跑同一个脚本即可——脚本会自动识别运行环境：
 
 ```sh
-sh /sdcard/ghostlock-<版本>/setup.sh
+sh /sdcard/ghostlock/setup.sh
 ```
+
+脚本按运行中的内核匹配清单：已验证版本直接执行，已知但未验证的版本会先确认，其余拒绝执行。
 
 要自己编译的话：
 

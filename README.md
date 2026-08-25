@@ -56,12 +56,12 @@ ksu/         custom kernelsu.ko build (MagicOS kernel + device config) and the
 
 Requirements: Docker, Android Platform Tools.
 
-Prebuilt bundles per firmware: grab the one matching your MagicOS version
-from [Releases](../../releases), unpack it on the host, and run
+One prebuilt bundle covers every supported firmware: grab it from
+[Releases](../../releases), unpack it on the host, and run
 
 ```sh
-./setup.sh            # PC, with adb: checks the kernel version, pushes
-                      # everything, runs the chain, retries on the
+./setup.sh            # PC, with adb: identifies the kernel, picks the
+                      # matching exploit, runs the chain, retries on the
                       # occasional miss
 ```
 
@@ -70,8 +70,12 @@ a Shizuku shell (rish) — it detects where it is and does the rest
 locally:
 
 ```sh
-sh /sdcard/ghostlock-<version>/setup.sh
+sh /sdcard/ghostlock/setup.sh
 ```
+
+The script matches the running kernel against the bundled manifest:
+verified firmwares run directly, known-but-untested ones ask for
+confirmation, anything else is refused.
 
 Build from source instead:
 
