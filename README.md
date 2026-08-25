@@ -11,16 +11,16 @@ up to 9.0.0.220. Adapted versions:
 
 | MagicOS | Kernel | Status |
 |---|---|---|
-| 8.0.0.128 | 5.10.168 | verified |
-| 8.0.0.160 | 5.10.209 | verified |
-| 9.0.0.157 | 5.10.209 | verified |
-| 9.0.0.200SP1 | 5.10.236 | verified |
-| 9.0.0.220SP2 / SP4 | 5.10.236 | verified on device (SP4 ships the same boot image as SP2) |
-| 8.0.0.131 | 5.10.198 | not verified on a real device |
-| 8.0.0.161 | 5.10.209 | not verified on a real device |
-| 9.0.0.102 / 120 / 130 / 165 | 5.10.209 | not verified on a real device |
-| 9.0.0.175SP1 / 187 | 5.10.226 | not verified on a real device |
-| 9.0.0.210 | 5.10.236 | not verified on a real device |
+| 8.0.0.128 | 5.10.168 | ✅ verified |
+| 8.0.0.160 | 5.10.209 | ✅ verified |
+| 9.0.0.157 | 5.10.209 | ✅ verified |
+| 9.0.0.200SP1 | 5.10.236 | ✅ verified |
+| 9.0.0.220SP2 / SP4 | 5.10.236 | ✅ verified (SP4 ships the same boot image as SP2) |
+| 8.0.0.131 | 5.10.198 | ⚠️ not verified on a real device |
+| 8.0.0.161 | 5.10.209 | ⚠️ not verified on a real device |
+| 9.0.0.102 / 120 / 130 / 165 | 5.10.209 | ⚠️ not verified on a real device |
+| 9.0.0.175SP1 / 187 | 5.10.226 | ⚠️ not verified on a real device |
+| 9.0.0.210 | 5.10.236 | ⚠️ not verified on a real device |
 
 > ⚠️ **Warning**
 >
