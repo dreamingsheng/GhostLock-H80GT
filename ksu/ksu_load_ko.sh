@@ -1,21 +1,21 @@
 #!/bin/bash
-# ksu/ksu_load_ko.sh — PC-side (adb) KernelSU load driver for the H80GT.
+# ksu/ksu_load_ko.sh 鈥?PC-side (adb) KernelSU load driver for the H80GT.
 #
 # Loads the custom kernelsu.ko via the GhostLock on-device loader flow (the exploit's
 # rooted anchor execs an autonomous on-device loader; no interactive round
 # trips), defeating BOTH Honor walls that block the standard `ksud late-load`:
 #
-#   WALL 1 — CONFIG_MODULE_SIG_FORCE=y: the exploit flips the runtime
+#   WALL 1 鈥?CONFIG_MODULE_SIG_FORCE=y: the exploit flips the runtime
 #     `sig_enforce` bool to 0 (the compile-time flag only sets the DEFAULT;
 #     the check is a variable read), so unsigned .ko passes module_sig_check.
 #
-#   WALL 2 — kallsyms name-stripping: Honor removed commit_creds from
+#   WALL 2 鈥?kallsyms name-stripping: Honor removed commit_creds from
 #     /proc/kallsyms, so a naive init_module can't resolve the .ko's
 #     SHN_UNDEF symbols. The on-device loader bind-mounts a fake kallsyms =
 #     real kallsyms + a PREPENDED line pointing commit_creds at its true
 #     runtime address (slide-derived, emitted by the exploit).
 #
-# Worst case is EKEYREJECTED / ENOEXEC / a panic reboot — never a brick.
+# Worst case is EKEYREJECTED / ENOEXEC / a panic reboot 鈥?never a brick.
 #
 # Usage:  bash ksu_load_ko.sh
 #   MAX_TRIES=3       establish attempts (reboot between)
@@ -24,12 +24,23 @@
 
 set -u
 
+# Prevent MSYS path conversion for device paths starting with /data/.
+# Without this, Git Bash mangles /data/local/tmp/... 鈫?E:/Git/data/local/tmp/...,
+# causing adb mkdir/push to fail with "secure_mkdirs failed: No such file or directory".
+# This MUST be set BEFORE the shell starts 鈥?run with:
+#   MSYS2_ARG_CONV_EXCL="/data/" bash ksu/ksu_load_ko.sh
+# Local paths (F:/hdc_magic/...) are NOT affected and convert normally.
+
 ROOT="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
 PROJECT="${PROJECT:-parrot-ALI-AN00_8.0.0.181}"
 BIN_LOCAL="${BIN:-$ROOT/exploit/build/$PROJECT/bin/exploit_ondevice_static}"
 APK="${APK:-}"
 KSUD_LOCAL="$ROOT/ksu/tools/ksud"
-if [ ! -f "$KSUD_LOCAL" ] && { [ -z "$APK" ] || [ ! -f "$APK" ]; }; then
+KSU_STAGES="${KSU_STAGES:-1}"        # ksud post-fs-data/services/boot-completed/install after load
+KSU_ENFORCE="${KSU_ENFORCE:-1}"      # echo 1 > /sys/fs/selinux/enforce as the last step
+KSU_ALLOW_SHELL="${KSU_ALLOW_SHELL:-0}"   # 1 = load with allow_shell=1 (DEV ONLY, non-default)
+KSU_FREEZE_HISECD="${KSU_FREEZE_HISECD:-1}"  # 1 = SIGSTOP hisecd during load (Honor antiroot scanner)
+if [ "$KSU_STAGES" = 1 ] && [ ! -f "$KSUD_LOCAL" ] && { [ -z "$APK" ] || [ ! -f "$APK" ]; }; then
   echo "ERROR: no $KSUD_LOCAL — set APK=/path/to/KernelSU apk (ksud is extracted from it)" >&2
   exit 1
 fi
@@ -47,16 +58,26 @@ MAX_TRIES="${MAX_TRIES:-3}"
 RUNDIR=/data/local/tmp/ksu_run_$STAMP
 BIN_DEV=$RUNDIR/h80gt_exploit
 KSUD_DEV=$RUNDIR/ksud
-KO_LOCAL="${KERNELSU_KO:-$ROOT/ksu/tools/kernelsu.ko}"   # custom build: KSU v3.2.5 against MagicOS 5.10.168 + device config — struct offsets match Honor's kernel; see ksu/README.md
+if [ -n "${KERNELSU_KO:-}" ]; then
+  if [ ! -f "${KERNELSU_KO}" ]; then
+    echo "ERROR: KERNELSU_KO=$KERNELSU_KO does not exist" >&2
+    exit 1
+  fi
+  KO_LOCAL="${KERNELSU_KO}"
+elif [ -f "$ROOT/ksu/tools/kernelsu_h80gt.ko" ]; then
+  KO_LOCAL="$ROOT/ksu/tools/kernelsu_h80gt.ko"
+elif [ -f "$ROOT/ksu/tools/kernelsu.ko" ]; then
+  KO_LOCAL="$ROOT/ksu/tools/kernelsu.ko"
+else
+  echo "ERROR: no KernelSU module found (checked kernelsu_h80gt.ko / kernelsu.ko in $ROOT/ksu/tools)" >&2
+  exit 1
+fi
 KO_DEV=$RUNDIR/kernelsu.ko
 LOADKO_LOCAL="$ROOT/ksu/tools/load_ko"   # custom loader: SHN_ABS resolution via (fake) kallsyms + plain init_module(flags=0)
 LOADKO_DEV=$RUNDIR/load_ko
 EXPLOG=$RUNDIR/h80gt_sysctl.log
 
 # ---- flow toggles (bisect/debug; default flow = STAGES=1 ENFORCE=1 ALLOW_SHELL=0) ----
-KSU_STAGES="${KSU_STAGES:-1}"        # ksud post-fs-data/services/boot-completed/install after load
-KSU_ENFORCE="${KSU_ENFORCE:-1}"      # echo 1 > /sys/fs/selinux/enforce as the last step
-KSU_ALLOW_SHELL="${KSU_ALLOW_SHELL:-0}"   # 1 = load with allow_shell=1 (DEV ONLY, non-default)
 
 # FLIP_SIG=1 arms the sig_enforce arb-write walk. With KSU_LOADER set, the exploit emits
 # slide-derived runtime addrs to $RUNDIR/ksu_runtime.env at slide-land and
@@ -120,7 +141,7 @@ establish(){
   adb push "$BIN_LOCAL" "$BIN_DEV" >/dev/null 2>&1 && adb shell chmod 755 "$BIN_DEV"
   # sanity: the pushed binary MUST be executable — else the path's inode is
   # poisoned (see RUNDIR comment); bail instead of burning a 300s blind poll.
-  if ! adb shell "test -x $BIN_DEV && md5sum $BIN_DEV" 2>/dev/null | grep -q "$(md5 -q "$BIN_LOCAL" | cut -c1-8)"; then
+  if ! adb shell "test -x $BIN_DEV && md5sum $BIN_DEV" 2>/dev/null | grep -q "$(md5sum "$BIN_LOCAL" | cut -c1-8)"; then
     log "FATAL: pushed binary unreadable/unexecutable at $BIN_DEV (poisoned inode?) — aborting try"
     return 1
   fi

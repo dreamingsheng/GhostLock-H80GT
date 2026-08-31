@@ -1,10 +1,34 @@
-# ---- build outputs ----
+# Build artifacts
 exploit/build/
+*.o
+*.ko
+*.elf
+*.bin
+*.rar
 
-# ---- binaries from external builds / releases (see ksu/tools/README.md) ----
+# IDA Pro database files
+*.id0
+*.id1
+*.id2
+*.nam
+*.til
+
+# Large binaries (kernel images, vendor partitions)
+x50gt_analysis/x50gt_kernel/
+x50gt_analysis/vendor_dlkm_extracted/
+
+# Backup files
+*.bak
+
+# KSU tools (built separately, too large for GitHub)
+ksu/tools/kernelsu.ko
 ksu/tools/kernelsu_h80gt.ko
+ksu/tools/kernelsu_h80gt_orig.ko
+ksu/tools/ksud
+ksu/tools/magiskpolicy
 ksu/tools/load_ko
 ksu/tools/kmsg_dumper
 
+# OS files
+Thumbs.db
 .DS_Store
-ksu/.build/
